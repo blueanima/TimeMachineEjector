@@ -17,6 +17,7 @@
 		5AA1C0DE0000000000000004 /* BackupMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA1C0DE0000000000000003 /* BackupMonitor.swift */; };
 		5AA1C0DE000000000000000A /* Command.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA1C0DE0000000000000009 /* Command.swift */; };
 		5AA1C0DE000000000000000C /* Disk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA1C0DE000000000000000B /* Disk.swift */; };
+		5AA1C0DE0000000000000014 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA1C0DE0000000000000013 /* Keychain.swift */; };
 		5AA1C0DE000000000000000E /* BackupDiskStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AA1C0DE000000000000000D /* BackupDiskStatus.swift */; };
 		5AA1C0DE0000000000000008 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 5AA1C0DE0000000000000007 /* Sparkle */; };
 		5AC4DA7427149B2200B9F3B2 /* TimeMachine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AC4DA7327149B2200B9F3B2 /* TimeMachine.swift */; };
@@ -58,6 +59,7 @@
 		5AA1C0DE0000000000000003 /* BackupMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupMonitor.swift; sourceTree = "<group>"; };
 		5AA1C0DE0000000000000009 /* Command.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Command.swift; sourceTree = "<group>"; };
 		5AA1C0DE000000000000000B /* Disk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Disk.swift; sourceTree = "<group>"; };
+		5AA1C0DE0000000000000013 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		5AA1C0DE000000000000000D /* BackupDiskStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupDiskStatus.swift; sourceTree = "<group>"; };
 		5AA1C0DE0000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5AA1C0DE0000000000000011 /* EncryptedVolumeMountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EncryptedVolumeMountTests.swift; sourceTree = "<group>"; };
@@ -118,6 +120,7 @@
 				5AA1C0DE0000000000000003 /* BackupMonitor.swift */,
 				5AA1C0DE0000000000000009 /* Command.swift */,
 				5AA1C0DE000000000000000B /* Disk.swift */,
+				5AA1C0DE0000000000000013 /* Keychain.swift */,
 				5AA1C0DE000000000000000D /* BackupDiskStatus.swift */,
 				5A30BF67270A08CC000A97E2 /* Assets.xcassets */,
 				5AA1C0DE0000000000000001 /* AppIcon.icon */,
@@ -289,6 +292,7 @@
 				5AA1C0DE0000000000000004 /* BackupMonitor.swift in Sources */,
 				5AA1C0DE000000000000000A /* Command.swift in Sources */,
 				5AA1C0DE000000000000000C /* Disk.swift in Sources */,
+				5AA1C0DE0000000000000014 /* Keychain.swift in Sources */,
 				5AA1C0DE000000000000000E /* BackupDiskStatus.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

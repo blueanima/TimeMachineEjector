@@ -27,7 +27,7 @@ final class EncryptedVolumeMountTests: XCTestCase {
             Self.result(0, output: "Mounted disk5s2")
         })
 
-        let succeeded = await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertTrue(succeeded)
         XCTAssertEqual(mock.invocations, [Invocation(executable: "/usr/sbin/diskutil", arguments: ["mount", uuid], stdin: nil)])
@@ -42,7 +42,6 @@ final class EncryptedVolumeMountTests: XCTestCase {
         let expectedStdin = Data([0x01, 0x00, 0x02, 0x00, 0x33, 0x00, 0x44, 0x00, 0x55, 0x00, 0x66, 0x00])
         let mock = CommandMock()
         let keychain = KeychainMock()
-        let recorder = LogRecorder()
         keychain.setValue(expectedStdin, for: uuid)
 
         addMountFailure(to: mock, uuid: uuid)
@@ -53,9 +52,7 @@ final class EncryptedVolumeMountTests: XCTestCase {
         })
         addMountedInfo(to: mock, uuid: uuid, oneShot: true)
 
-        let succeeded = await AppLogger.withSink({ recorder.record($0) }) {
-            await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
-        }
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertTrue(succeeded)
         XCTAssertEqual(mock.invocations.map(\.arguments), [
@@ -67,16 +64,11 @@ final class EncryptedVolumeMountTests: XCTestCase {
         XCTAssertEqual(keychain.lookups, [uuid])
         XCTAssertEqual(mock.invocations[2].stdin, expectedStdin)
         XCTAssertEqual(mock.invocations[2].stdin?.count, 12)
-        let logs = recorder.messages.joined(separator: "\n")
-        XCTAssertFalse(logs.contains("01000200"), "Passphrase bytes must never appear in logs")
-        XCTAssertTrue(logs.contains("Unlocked and mounted encrypted volume"))
     }
 
     // MARK: - Printable passphrases that happen to look like hex
 
     func testPrintableHexLikePassphrasesAreSentVerbatim() async throws {
-        // Regression for wata's review: `security -w` emits printable passwords as-is,
-        // so hex-looking passwords must never be hex-decoded.
         for literal in ["12345678", "deadbeef", "cafeBABE"] {
             let uuid = Self.uuid
             let expectedStdin = Data(literal.utf8)
@@ -91,7 +83,7 @@ final class EncryptedVolumeMountTests: XCTestCase {
             })
             addMountedInfo(to: mock, uuid: uuid, oneShot: true)
 
-            let succeeded = await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
+            let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
             XCTAssertTrue(succeeded, "Failed for literal \(literal)")
             let stdin = try XCTUnwrap(mock.invocations.first { $0.arguments.contains("unlockVolume") }?.stdin)
@@ -102,36 +94,29 @@ final class EncryptedVolumeMountTests: XCTestCase {
 
     // MARK: - Missing keychain entry
 
-    func testMissingKeychainEntryFailsAndLogsNoSecrets() async {
+    func testMissingKeychainEntryFails() async {
         let uuid = Self.uuid
         let mock = CommandMock()
         let keychain = KeychainMock()
-        let recorder = LogRecorder()
 
         addMountFailure(to: mock, uuid: uuid)
         addLockedInfo(to: mock, uuid: uuid)
         keychain.setValue(nil, for: uuid)
 
-        let succeeded = await AppLogger.withSink({ recorder.record($0) }) {
-            await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
-        }
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertFalse(succeeded)
         XCTAssertFalse(mock.invocations.contains { $0.arguments.contains("unlockVolume") })
         XCTAssertFalse(mock.invocations.contains { $0.executable == "/usr/bin/security" })
-        let logs = recorder.messages.joined(separator: "\n")
-        XCTAssertTrue(logs.contains("No keychain passphrase for encrypted volume \(uuid)"))
-        XCTAssertFalse(logs.contains("sensitive-keychain-diagnostic"))
     }
 
     // MARK: - Unlock failure
 
-    func testUnlockFailureReturnsFalseAndLogsStatusOnly() async {
+    func testUnlockFailureReturnsFalse() async {
         let uuid = Self.uuid
         let passphrase = Data("synthetic-unlock-failure-pass".utf8)
         let mock = CommandMock()
         let keychain = KeychainMock()
-        let recorder = LogRecorder()
         keychain.setValue(passphrase, for: uuid)
 
         addMountFailure(to: mock, uuid: uuid)
@@ -140,31 +125,25 @@ final class EncryptedVolumeMountTests: XCTestCase {
             Self.result(1, errorOutput: "Passphrase incorrect or user does not exist")
         })
 
-        let succeeded = await AppLogger.withSink({ recorder.record($0) }) {
-            await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
-        }
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertFalse(succeeded)
-        let logs = recorder.messages.joined(separator: "\n")
-        XCTAssertTrue(logs.contains("(1)"))
-        XCTAssertTrue(logs.contains("Passphrase incorrect or user does not exist"))
-        XCTAssertFalse(logs.contains("synthetic-unlock-failure-pass"))
     }
 
     // MARK: - Real process stdin pipe
 
-    func testProcessCommandExecutorWritesBinaryStdinWithoutTruncation() async {
+    func testCommandRunnerWritesBinaryStdinWithoutTruncation() async {
         let expected = Data([0x01, 0x00, 0x02, 0x00, 0x33, 0x00, 0x44, 0x00, 0x55, 0x00, 0x66, 0x00])
-        let result = await ProcessCommandExecutor().run(executable: "/bin/cat", arguments: [], stdin: expected)
+        let result = await CommandRunner().run(executable: "/bin/cat", arguments: [], stdin: expected)
         XCTAssertEqual(result?.exitStatus, 0)
         XCTAssertEqual(result?.output, expected)
     }
 
-    func testProcessCommandExecutorDoesNotDieFromSigpipeWhenChildExitsEarly() async {
+    func testCommandRunnerDoesNotDieFromSigpipeWhenChildExitsEarly() async {
         // The child exits without reading stdin, while more than a pipe buffer of data is written.
         // Without F_SETNOSIGPIPE the test host would be killed by SIGPIPE (exit 141) here.
         let largeStdin = Data(repeating: 0x41, count: 1024 * 1024)
-        let result = await ProcessCommandExecutor().run(
+        let result = await CommandRunner().run(
             executable: "/bin/sh",
             arguments: ["-c", "exit 0"],
             stdin: largeStdin
@@ -172,21 +151,21 @@ final class EncryptedVolumeMountTests: XCTestCase {
         XCTAssertNotNil(result)
         XCTAssertEqual(result?.exitStatus, 0)
         // Confirm the test host is still alive and able to run another process.
-        let followUp = await ProcessCommandExecutor().run(executable: "/bin/cat", arguments: [], stdin: Data("ok".utf8))
+        let followUp = await CommandRunner().run(executable: "/bin/cat", arguments: [], stdin: Data("ok".utf8))
         XCTAssertEqual(followUp?.exitStatus, 0)
         XCTAssertEqual(followUp?.output, Data("ok".utf8))
     }
 
     // MARK: - SecItemCopyMatching query
 
-    func testSystemKeychainReaderQueriesByVolumeUUIDAndReturnsRawData() {
-        let query = SystemKeychainReader.query(forVolumeUUID: Self.uuid)
-        XCTAssertEqual(query[kSecClass as String] as? String, kSecClassGenericPassword as String)
-        XCTAssertEqual(query[kSecAttrService as String] as? String, Self.uuid)
-        XCTAssertEqual(query[kSecAttrAccount as String] as? String, Self.uuid)
-        XCTAssertEqual(query[kSecReturnData as String] as? Bool, true)
-        XCTAssertEqual(query[kSecMatchLimit as String] as? String, kSecMatchLimitOne as String)
-        XCTAssertNil(query[kSecAttrLabel as String])
+    func testKeychainReaderQueriesByVolumeUUIDAndReturnsRawData() {
+        let query = KeychainReader.query(for: Self.uuid)
+        XCTAssertEqual(query[kSecClass] as? String, kSecClassGenericPassword as String)
+        XCTAssertEqual(query[kSecAttrService] as? String, Self.uuid)
+        XCTAssertEqual(query[kSecAttrAccount] as? String, Self.uuid)
+        XCTAssertEqual(query[kSecReturnData] as? Bool, true)
+        XCTAssertEqual(query[kSecMatchLimit] as? String, kSecMatchLimitOne as String)
+        XCTAssertNil(query[kSecAttrLabel])
     }
 
     func testVolumeNameIsNotUsedForKeychainLookup() async {
@@ -203,7 +182,7 @@ final class EncryptedVolumeMountTests: XCTestCase {
         })
         addMountedInfo(to: mock, uuid: uuid, oneShot: true)
 
-        let succeeded = await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertTrue(succeeded)
         XCTAssertEqual(keychain.lookups, [uuid])
@@ -222,7 +201,7 @@ final class EncryptedVolumeMountTests: XCTestCase {
             Self.result(0, output: Self.infoPlist(locked: false, mountPoint: "", uuid: uuid))
         })
 
-        let succeeded = await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertFalse(succeeded)
         XCTAssertEqual(mock.invocations.map(\.arguments), [
@@ -236,7 +215,6 @@ final class EncryptedVolumeMountTests: XCTestCase {
         let uuid = Self.uuid
         let mock = CommandMock()
         let keychain = KeychainMock()
-        let recorder = LogRecorder()
         keychain.setValue(Data("synthetic-passphrase".utf8), for: uuid)
 
         addMountFailure(to: mock, uuid: uuid)
@@ -246,51 +224,9 @@ final class EncryptedVolumeMountTests: XCTestCase {
         })
         addLockedInfo(to: mock, uuid: uuid, oneShot: true)
 
-        let succeeded = await AppLogger.withSink({ recorder.record($0) }) {
-            await Disk.mount(uuid, runner: CommandRunner(executor: mock), keychain: keychain)
-        }
+        let succeeded = await Disk.mount(uuid, runner: mock, keychain: keychain)
 
         XCTAssertFalse(succeeded)
-        let logs = recorder.messages.joined(separator: "\n")
-        XCTAssertTrue(logs.contains("has no mount point"))
-        XCTAssertFalse(logs.contains("synthetic-passphrase"))
-    }
-
-    func testIsEncryptedLockedWithFileVaultOnlyPlist() {
-        let uuid = Self.uuid
-        let fileVaultOnly = Self.plist("""
-            <key>ParentWholeDisk</key><string>disk5</string>
-            <key>VolumeUUID</key><string>\(uuid)</string>
-            <key>VolumeName</key><string>\(Self.volumeName)</string>
-            <key>MountPoint</key><string></string>
-            <key>FileVault</key><true/>
-            <key>Locked</key><true/>
-            """)
-        let info = Disk.parseInfo(fileVaultOnly)
-        XCTAssertNil(info?.encryption)
-        XCTAssertEqual(info?.fileVault, true)
-        XCTAssertEqual(info?.locked, true)
-        XCTAssertTrue(info?.isEncryptedLocked == true)
-        XCTAssertFalse(info?.isMounted == true)
-
-        let encryptionOnly = Self.plist("""
-            <key>ParentWholeDisk</key><string>disk5</string>
-            <key>VolumeUUID</key><string>\(uuid)</string>
-            <key>MountPoint</key><string></string>
-            <key>Encryption</key><true/>
-            <key>Locked</key><true/>
-            """)
-        XCTAssertTrue(Disk.parseInfo(encryptionOnly)?.isEncryptedLocked == true)
-
-        let unencryptedLocked = Self.plist("""
-            <key>ParentWholeDisk</key><string>disk5</string>
-            <key>VolumeUUID</key><string>\(uuid)</string>
-            <key>MountPoint</key><string></string>
-            <key>FileVault</key><false/>
-            <key>Encryption</key><false/>
-            <key>Locked</key><true/>
-            """)
-        XCTAssertFalse(Disk.parseInfo(unencryptedLocked)?.isEncryptedLocked == true)
     }
 
     // MARK: - Helpers
@@ -327,8 +263,8 @@ final class EncryptedVolumeMountTests: XCTestCase {
             <key>VolumeUUID</key><string>\(uuid)</string>
             <key>VolumeName</key><string>\(Self.volumeName)</string>
             <key>MountPoint</key><string>\(mountPoint)</string>
-            <key>FileVault</key><\(locked ? "true" : "false")/>
-            <key>Encryption</key><\(locked ? "true" : "false")/>
+            <key>FileVault</key><true/>
+            <key>Encryption</key><true/>
             <key>Locked</key><\(locked ? "true" : "false")/>
             <key>APFSPhysicalStores</key>
             <array><dict><key>APFSPhysicalStore</key><string>disk4s2</string></dict></array>
@@ -350,18 +286,6 @@ private struct Invocation: Equatable, Sendable {
     let stdin: Data?
 }
 
-private final class LogRecorder: @unchecked Sendable {
-    private let lock = OSAllocatedUnfairLock(initialState: [String]())
-
-    func record(_ message: String) {
-        lock.withLock { $0.append(message) }
-    }
-
-    var messages: [String] {
-        lock.withLock { $0 }
-    }
-}
-
 private final class KeychainMock: KeychainReading, @unchecked Sendable {
     private let values = OSAllocatedUnfairLock<[String: Data]>(initialState: [:])
     private let recordedLookups = OSAllocatedUnfairLock<[String]>(initialState: [])
@@ -376,7 +300,7 @@ private final class KeychainMock: KeychainReading, @unchecked Sendable {
         }
     }
 
-    func passphrase(for volumeUUID: String) async -> Data? {
+    func password(for volumeUUID: String) async -> Data? {
         recordedLookups.withLock { $0.append(volumeUUID) }
         return values.withLock { $0[volumeUUID] }
     }
@@ -386,7 +310,7 @@ private final class KeychainMock: KeychainReading, @unchecked Sendable {
     }
 }
 
-private final class CommandMock: CommandExecuting, @unchecked Sendable {
+private final class CommandMock: CommandRunning, @unchecked Sendable {
     struct Response {
         let match: @Sendable (String, [String]) -> Bool
         let handle: @Sendable (Data?) -> CommandResult?

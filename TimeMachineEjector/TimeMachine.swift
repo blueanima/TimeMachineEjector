@@ -78,7 +78,10 @@ enum TimeMachine {
     }
 
     static func destinations() async -> [Destination]? {
-        guard let result = await Command.tmutil("destinationinfo", "-X"), result.isSuccess else {
+        guard
+            let result = await CommandRunner().tmutil("destinationinfo", "-X"),
+            result.isSuccess
+        else {
             return nil
         }
         return parseDestinations(result.output)
@@ -93,7 +96,10 @@ enum TimeMachine {
     }
 
     static func status() async -> Status? {
-        guard let result = await Command.tmutil("status", "-X"), result.isSuccess else {
+        guard
+            let result = await CommandRunner().tmutil("status", "-X"),
+            result.isSuccess
+        else {
             return nil
         }
         return parseStatus(result.output)
@@ -115,7 +121,7 @@ enum TimeMachine {
     /// `isAutomatic` なら `--auto` で、システムのスケジュールのバックアップに近いモードで始める。
     /// その場合 backupd が状況（電源など）を見て始めないことがある。
     static func startBackup(isAutomatic: Bool) async {
-        let result = isAutomatic ? await Command.tmutil("startbackup", "--auto") : await Command.tmutil("startbackup")
+        let result = isAutomatic ? await CommandRunner().tmutil("startbackup", "--auto") : await CommandRunner().tmutil("startbackup")
         guard let result, !result.isSuccess else { return }
         Logger.app.error("tmutil startbackup failed (\(result.exitStatus)): \(result.errorOutput, privacy: .public)")
     }

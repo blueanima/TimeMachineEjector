@@ -3,6 +3,17 @@
     <channel>
         <title>TimeMachineEjector</title>
         <item>
+            <title>1.2.0</title>
+            <pubDate>Mon, 28 Dec 2026 12:06:02 +0900</pubDate>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- Encrypted backup disks are now supported. TimeMachineEjector unlocks the disk with the password saved in your keychain, so Back Up Now and scheduled backups work after the disk is ejected. See the README for the one-time setup. Thanks to @blueanima for contributing this!
+- Updated Sparkle, which handles app updates, to 2.11.1 with security fixes.
+]]></description>
+            <enclosure url="https://github.com/wata/TimeMachineEjector/releases/download/1.2.0/TimeMachineEjector-1.2.0.zip" length="3549549" type="application/octet-stream" sparkle:edSignature="md5nuHGRUhTofSQR9hjU0Y36bNAyn0470A7Un0Ojhj/EnCCK07vQ6a94IfDV2CBOXa5G77FYz/SUZgps+btHAQ=="/>
+        </item>
+        <item>
             <title>1.1.0</title>
             <pubDate>Tue, 03 Nov 2026 00:53:14 +0900</pubDate>
             <sparkle:version>6</sparkle:version>
